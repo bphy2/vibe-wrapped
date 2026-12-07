@@ -126,6 +126,8 @@ function buildMessageEvent(msg, ctx) {
 export async function scanGeminiCli(options = {}) {
   const result = createEmptyAdapterResult('gemini-cli');
   const tmpDir = resolveGeminiTmpDir(options);
+  result.meta.scannedPaths = [tmpDir];
+
   const dirStat = await safeStat(tmpDir);
 
   if (!dirStat || !dirStat.isDirectory()) {

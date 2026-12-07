@@ -1,7 +1,7 @@
 /**
  * Cursor 日志适配器（纯文本零原生编译依赖）
  * 扫描路径：
- *   1. ~/.cursor/projects/<project>/agent-transcripts/*.jsonl
+ *   1. ~/.cursor/projects/[slug]/agent-transcripts/**\/*.jsonl（兼容平铺与嵌套 <id> 子目录）
  *   2. ~/.cursor/plans/*.plan.md
  * 严禁引入外部 C++ SQLite 包。
  */
@@ -26,28 +26,45 @@ export function resolveCursorRootDir(options = {}) {
   return path.join(os.homedir(), '.cursor');
 }
 
+function getPathSegments(filePath) {
+  return String(filePath || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter(Boolean);
+}
+
 function isAgentTranscript(fileName, fullPath) {
   if (!fileName.endsWith('.jsonl')) return false;
-  const parentDir = path.basename(path.dirname(fullPath));
-  return parentDir === 'agent-transcripts';
+  const dirSegments = getPathSegments(path.dirname(fullPath));
+  return dirSegments.includes('agent-transcripts');
+}
+
+function extractCursorFallbackProject(filePath) {
+  const dirSegments = getPathSegments(path.dirname(filePath));
+  const atIdx = dirSegments.lastIndexOf('agent-transcripts');
+  if (atIdx >= 1) {
+    return extractProjectFromPath(dirSegments[atIdx - 1]);
+  }
+  const parentDir = path.basename(path.dirname(path.dirname(filePath)));
+  return extractProjectFromPath(parentDir);
 }
 
 export async function scanCursor(options = {}) {
   const result = createEmptyAdapterResult('cursor');
   const cursorRoot = resolveCursorRootDir(options);
-  const rootStat = await safeStat(cursorRoot);
+  const projectsDir = path.join(cursorRoot, 'projects');
+  const plansDir = path.join(cursorRoot, 'plans');
+  result.meta.scannedPaths = [projectsDir, plansDir];
 
+  const rootStat = await safeStat(cursorRoot);
   if (!rootStat || !rootStat.isDirectory()) {
     return result;
   }
 
-  const projectsDir = path.join(cursorRoot, 'projects');
-  const plansDir = path.join(cursorRoot, 'plans');
-
   const { files: transcriptFiles } = await walkFiles(projectsDir, {
     match: isAgentTranscript,
-    maxDepth: 5,
-    maxFiles: 3000,
+    maxDepth: 6,
+    maxFiles: 4000,
   });
 
   const { files: planFiles } = await walkFiles(plansDir, {
@@ -68,8 +85,7 @@ export async function scanCursor(options = {}) {
   for (const filePath of transcriptFiles) {
     const fileStat = await safeStat(filePath);
     const fallbackDate = fileStat ? fileStat.mtime : null;
-    const projectDirName = path.basename(path.dirname(path.dirname(filePath)));
-    const fallbackProject = extractProjectFromPath(projectDirName);
+    const fallbackProject = extractCursorFallbackProject(filePath);
     const sessionId = path.basename(filePath, '.jsonl');
 
     const streamStats = await readJsonlStream(filePath, (entry) => {

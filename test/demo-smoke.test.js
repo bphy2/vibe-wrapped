@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,5 +128,58 @@ test('Static hygiene scan: zero outbound external URLs and zero hardcoded person
       false,
       `Found hardcoded personal user path in ${path.relative(REPO_ROOT, file)}`
     );
+  }
+});
+
+test('CLI --version reports 1.1.0 and --doctor prints sanitized adapter diagnostics cleanly', async () => {
+  const versionOut = execFileSync(process.execPath, [CLI_PATH, '--version'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    timeout: 10000,
+  }).trim();
+  assert.equal(versionOut, '1.1.0');
+
+  const fakeHome = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-doctor-home-'));
+  try {
+    const cleanEnv = {
+      ...process.env,
+      HOME: fakeHome,
+      USERPROFILE: fakeHome,
+      CLAUDE_CONFIG_DIR: '',
+      CODEX_HOME: '',
+      GEMINI_CLI_HOME: '',
+    };
+
+    const textOut = execFileSync(process.execPath, [CLI_PATH, '--doctor'], {
+      cwd: REPO_ROOT,
+      env: cleanEnv,
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    assert.ok(textOut.includes('Adapter Diagnostics (--doctor)'));
+    assert.ok(textOut.includes('Built-in Zstd:'));
+    assert.ok(textOut.includes('Claude Code'));
+    assert.ok(textOut.includes('Codex CLI'));
+    assert.ok(textOut.includes('Gemini CLI'));
+    assert.ok(textOut.includes('Cursor'));
+    assert.ok(textOut.includes('DeepSeek Harness'));
+    assert.ok(textOut.includes('~/.dsh/sessions'));
+
+    const jsonOut = execFileSync(process.execPath, [CLI_PATH, '--doctor', '--json'], {
+      cwd: REPO_ROOT,
+      env: cleanEnv,
+      encoding: 'utf8',
+      timeout: 15000,
+    });
+    const parsed = JSON.parse(jsonOut);
+    assert.equal(parsed.version, '1.1.0');
+    assert.equal(parsed.zstdSupported, true);
+    assert.equal(parsed.adapters.length, 5);
+    assert.ok(
+      parsed.adapters.find((a) => a.tool === 'codex-cli')?.probePaths.some((p) => p.path.includes('archived_sessions')),
+      'Codex doctor output should include archived_sessions probe path'
+    );
+  } finally {
+    await fsp.rm(fakeHome, { recursive: true, force: true });
   }
 });

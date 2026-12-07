@@ -120,3 +120,39 @@ test('Claude Code adapter handles missing directory gracefully without throwing'
   assert.equal(res.detected, false);
   assert.deepEqual(res.events, []);
 });
+
+test('Claude Code adapter recovers project name from subagents nested path when entry.cwd is missing', async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-claude-sub-'));
+  try {
+    const subagentsDir = path.join(
+      tmpDir,
+      'C--Users-dev-projects-subagent-repo',
+      'sess-uuid-42',
+      'subagents'
+    );
+    await fsp.mkdir(subagentsDir, { recursive: true });
+
+    const line = JSON.stringify({
+      requestId: 'req_sub_001',
+      sessionId: 'sess-uuid-42',
+      timestamp: '2026-07-02T11:00:00.000Z',
+      message: {
+        id: 'msg_sub_001',
+        model: 'claude-sonnet-4-5',
+        usage: { input_tokens: 600, output_tokens: 220 },
+      },
+    });
+    await fsp.writeFile(path.join(subagentsDir, 'agent-worker-1.jsonl'), `${line}\n`, 'utf8');
+
+    const res = await scanClaudeCode({ baseDir: tmpDir });
+    assert.equal(res.detected, true);
+    assert.equal(res.events.length, 1);
+    assert.equal(
+      res.events[0].project,
+      'subagent-repo',
+      'Should skip subagents and sessionId directories to extract real project name'
+    );
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
+});

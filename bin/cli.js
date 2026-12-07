@@ -7,6 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { isZstdSupported, safeStat } from '../src/adapters/base.js';
 import { scanClaudeCode } from '../src/adapters/claude-code.js';
 import { scanCodexCli } from '../src/adapters/codex-cli.js';
 import { scanCursor } from '../src/adapters/cursor.js';
@@ -15,11 +16,21 @@ import { scanGeminiCli } from '../src/adapters/gemini-cli.js';
 import { scanGitFallback } from '../src/adapters/git-fallback.js';
 import { aggregateReport } from '../src/core/aggregator.js';
 import { runPrivacyAudit } from '../src/core/privacy-audit.js';
+import { sanitizeDisplayPath } from '../src/core/redactor.js';
 import { buildDemoReport } from '../src/demo/mock-report.js';
 import { formatCompactNumber, generateGitHubSvg } from '../src/export/github-svg.js';
 import { openInBrowser, startLocalServer } from '../src/server/local-server.js';
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
+
+const TOOL_LABELS = {
+  'claude-code': 'Claude Code',
+  'codex-cli': 'Codex CLI',
+  'gemini-cli': 'Gemini CLI',
+  cursor: 'Cursor',
+  'deepseek-harness': 'DeepSeek Harness',
+  git: 'Git Fallback',
+};
 
 function printHelp() {
   console.log(`
@@ -31,6 +42,7 @@ Usage:
 Options:
   --year <YYYY>         Target report year (default: 2026)
   --demo                Launch with realistic deterministic demo data
+  --doctor              Print per-tool scan paths, matched files, and parsed events
   --no-open             Start local server without automatically opening browser
   --git <dir>           Include Git commit rhythm & LOC stats from a local repo
   --export-svg <path>   Write 800x260 GitHub README SVG badge to file
@@ -49,6 +61,7 @@ export function parseCliArgs(argv) {
   const opts = {
     year: 2026,
     demo: false,
+    doctor: false,
     noOpen: false,
     gitDir: null,
     exportSvg: null,
@@ -70,6 +83,8 @@ export function parseCliArgs(argv) {
       opts.version = true;
     } else if (arg === '--demo') {
       opts.demo = true;
+    } else if (arg === '--doctor') {
+      opts.doctor = true;
     } else if (arg === '--no-open') {
       opts.noOpen = true;
     } else if (arg === '--export-only') {
@@ -108,6 +123,140 @@ export function parseCliArgs(argv) {
   return opts;
 }
 
+async function runAllAdapters(options = {}) {
+  const year = options.year || 2026;
+  const fallback = (tool) => ({
+    tool,
+    detected: false,
+    filesScanned: 0,
+    corruptedLines: 0,
+    events: [],
+    notices: [],
+    meta: { scannedPaths: [] },
+  });
+
+  const [claudeRes, codexRes, geminiRes, cursorRes, dshRes] = await Promise.all([
+    scanClaudeCode().catch(() => fallback('claude-code')),
+    scanCodexCli().catch(() => fallback('codex-cli')),
+    scanGeminiCli().catch(() => fallback('gemini-cli')),
+    scanCursor().catch(() => fallback('cursor')),
+    scanDeepSeekHarness().catch(() => fallback('deepseek-harness')),
+  ]);
+
+  const results = [claudeRes, codexRes, geminiRes, cursorRes, dshRes];
+  if (options.gitDir) {
+    results.push(scanGitFallback({ gitDir: options.gitDir, year }));
+  }
+  return results;
+}
+
+export async function runDoctor(options = {}) {
+  const startedAt = Date.now();
+  const year = options.year || 2026;
+  const results = await runAllAdapters(options);
+  const zstdSupported = isZstdSupported();
+
+  const adapters = [];
+  for (const res of results) {
+    const rawPaths = Array.isArray(res.meta?.scannedPaths) ? res.meta.scannedPaths : [];
+    const probePaths = [];
+    for (const p of rawPaths) {
+      const st = await safeStat(p);
+      probePaths.push({
+        path: sanitizeDisplayPath(p),
+        exists: Boolean(st && st.isDirectory()),
+      });
+    }
+
+    const totalEvents = Array.isArray(res.events) ? res.events.length : 0;
+    const yearEvents = Array.isArray(res.events)
+      ? res.events.filter((ev) => {
+          const dt = new Date(ev.timestamp);
+          return !Number.isNaN(dt.getTime()) && dt.getFullYear() === year;
+        }).length
+      : 0;
+
+    adapters.push({
+      tool: res.tool,
+      label: TOOL_LABELS[res.tool] || res.tool,
+      detected: Boolean(res.detected),
+      filesScanned: res.filesScanned || 0,
+      eventsParsed: totalEvents,
+      eventsInYear: yearEvents,
+      corruptedLines: res.corruptedLines || 0,
+      probePaths,
+      zstdFiles: res.meta?.zstdFiles ?? res.meta?.zstArchiveCount ?? 0,
+      zstdParsed: res.meta?.zstdParsedFiles ?? res.meta?.zstParsedCount ?? 0,
+      notices: Array.isArray(res.notices) ? res.notices : [],
+    });
+  }
+
+  return {
+    version: VERSION,
+    nodeVersion: process.version,
+    zstdSupported,
+    year,
+    elapsedMs: Date.now() - startedAt,
+    adapters,
+  };
+}
+
+function printDoctorReport(diag) {
+  console.log('');
+  console.log(`  VibeWrapped ${diag.version} — Adapter Diagnostics (--doctor)`);
+  console.log(`  ─────────────────────────────────────────────────────────────`);
+  console.log(
+    `  Runtime : Node ${diag.nodeVersion}  |  Built-in Zstd: ${
+      diag.zstdSupported ? 'supported' : 'unsupported (upgrade to Node >= 22.15)'
+    }`
+  );
+  console.log(`  Target  : Year ${diag.year}  |  Scan time: ${diag.elapsedMs}ms`);
+  console.log('');
+
+  let totalFiles = 0;
+  let totalEvents = 0;
+  let totalYearEvents = 0;
+
+  for (const item of diag.adapters) {
+    totalFiles += item.filesScanned;
+    totalEvents += item.eventsParsed;
+    totalYearEvents += item.eventsInYear;
+
+    const statusTag = item.detected ? '[FOUND]   ' : '[MISSING] ';
+    const zstdNote =
+      item.zstdFiles > 0 ? `  |  zstd: ${item.zstdParsed}/${item.zstdFiles} parsed` : '';
+    const corruptNote =
+      item.corruptedLines > 0 ? `  |  skipped bad lines: ${item.corruptedLines}` : '';
+
+    console.log(`  ${statusTag}${item.label} (${item.tool})`);
+    if (item.probePaths.length === 0) {
+      console.log('    Paths  : (none)');
+    } else {
+      for (const entry of item.probePaths) {
+        const mark = entry.exists ? 'exists' : 'not found';
+        console.log(`    Path   : ${entry.path} [${mark}]`);
+      }
+    }
+    console.log(
+      `    Stats  : files=${item.filesScanned}  |  events=${item.eventsParsed}  |  year(${diag.year})=${item.eventsInYear}${zstdNote}${corruptNote}`
+    );
+    for (const notice of item.notices) {
+      console.log(`    Notice : ${notice.messageEn || notice.messageZh}`);
+    }
+    console.log('');
+  }
+
+  console.log(
+    `  Summary : files=${totalFiles}  |  events=${totalEvents}  |  year(${diag.year})=${totalYearEvents}`
+  );
+  if (totalYearEvents === 0) {
+    console.log(
+      `  Tip     : No events matched year ${diag.year}. Try --year YYYY, --demo, or --git [repo-dir].`
+    );
+  }
+  console.log('');
+}
+
 export async function collectLocalReport(options = {}) {
   const year = options.year || 2026;
 
@@ -115,20 +264,10 @@ export async function collectLocalReport(options = {}) {
     return buildDemoReport({ year });
   }
 
-  const [claudeRes, codexRes, geminiRes, cursorRes, dshRes, privacyAudit] = await Promise.all([
-    scanClaudeCode().catch(() => ({ tool: 'claude-code', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
-    scanCodexCli().catch(() => ({ tool: 'codex-cli', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
-    scanGeminiCli().catch(() => ({ tool: 'gemini-cli', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
-    scanCursor().catch(() => ({ tool: 'cursor', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
-    scanDeepSeekHarness().catch(() => ({ tool: 'deepseek-harness', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+  const [results, privacyAudit] = await Promise.all([
+    runAllAdapters(options),
     runPrivacyAudit().catch(() => undefined),
   ]);
-
-  const results = [claudeRes, codexRes, geminiRes, cursorRes, dshRes];
-
-  if (options.gitDir) {
-    results.push(scanGitFallback({ gitDir: options.gitDir, year }));
-  }
 
   const allEvents = [];
   const notices = [];
@@ -158,8 +297,8 @@ export async function collectLocalReport(options = {}) {
     notices.push({
       code: 'NO_LOCAL_LOGS',
       tool: 'system',
-      messageZh: `未在常见本地路径扫描到 ${year} 年 AI 编程日志。你可以加 --demo 预览演示，或加 --git [dir] 启用 Git 提交兜底统计。`,
-      messageEn: `No local ${year} AI coding logs found in default directories. Try --demo for a preview or --git [repo] for Git fallback stats.`,
+      messageZh: `未在常见本地路径扫描到 ${year} 年 AI 编程日志。你可以加 --doctor 诊断探测路径，加 --demo 预览演示，或加 --git [dir] 启用 Git 提交兜底统计。`,
+      messageEn: `No local ${year} AI coding logs found in default directories. Try --doctor to inspect scan paths, --demo for a preview, or --git [repo] for Git fallback stats.`,
     });
   }
 
@@ -184,6 +323,16 @@ async function main() {
 
   if (opts.version) {
     console.log(VERSION);
+    return;
+  }
+
+  if (opts.doctor) {
+    const diag = await runDoctor(opts);
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(diag, null, 2)}\n`);
+    } else {
+      printDoctorReport(diag);
+    }
     return;
   }
 

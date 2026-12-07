@@ -20,6 +20,7 @@ export function scanGitFallback(options = {}) {
   }
 
   const targetDir = path.resolve(rawDir);
+  result.meta.scannedPaths = [targetDir];
   if (!fs.existsSync(targetDir)) {
     result.notices.push({
       code: 'GIT_DIR_NOT_FOUND',

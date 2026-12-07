@@ -23,9 +23,31 @@ export function resolveClaudeProjectsDir(options = {}) {
   return path.join(configDir, 'projects');
 }
 
+/**
+ * 修正 projects/[proj]/[sess]/subagents/*.jsonl 等深层路径缺少 entry.cwd 时的项目名回溯：
+ * 优先取 projectsDir 下的第一段目录名作为 [proj]；兜底向上跳过 subagents 与 sessionId 目录。
+ */
+function extractClaudeFallbackProject(projectsDir, filePath) {
+  const rel = path.relative(projectsDir, filePath).replace(/\\/g, '/');
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+    const parts = rel.split('/').filter(Boolean);
+    if (parts.length >= 2) {
+      return extractProjectFromPath(parts[0]);
+    }
+  }
+
+  let dir = path.dirname(filePath);
+  if (path.basename(dir).toLowerCase() === 'subagents') {
+    dir = path.dirname(path.dirname(dir));
+  }
+  return extractProjectFromPath(path.basename(dir));
+}
+
 export async function scanClaudeCode(options = {}) {
   const result = createEmptyAdapterResult('claude-code');
   const projectsDir = resolveClaudeProjectsDir(options);
+  result.meta.scannedPaths = [projectsDir];
+
   const dirStat = await safeStat(projectsDir);
 
   if (!dirStat || !dirStat.isDirectory()) {
@@ -34,7 +56,7 @@ export async function scanClaudeCode(options = {}) {
 
   const { files } = await walkFiles(projectsDir, {
     match: (name) => name.endsWith('.jsonl'),
-    maxDepth: 5,
+    maxDepth: 6,
     maxFiles: 4000,
   });
 
@@ -49,8 +71,7 @@ export async function scanClaudeCode(options = {}) {
   const dedupMap = new Map();
 
   for (const filePath of files) {
-    const parentDirName = path.basename(path.dirname(filePath));
-    const fallbackProject = extractProjectFromPath(parentDirName);
+    const fallbackProject = extractClaudeFallbackProject(projectsDir, filePath);
     const fallbackSession = path.basename(filePath, '.jsonl');
     const fileStat = await safeStat(filePath);
     const fallbackDate = fileStat ? fileStat.mtime : null;

@@ -4,6 +4,8 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import zlib from 'node:zlib';
+import { isZstdSupported, readZstdJsonlStream } from '../src/adapters/base.js';
 import { scanCodexCli } from '../src/adapters/codex-cli.js';
 import { scanCursor } from '../src/adapters/cursor.js';
 import { scanDeepSeekHarness } from '../src/adapters/deepseek-harness.js';
@@ -181,5 +183,259 @@ test('Git fallback adapter parses commits safely via execFileSync without shell 
     assert.equal(res.events[0].estimated, true);
   } finally {
     await fsp.rm(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test('Multi-frame Zstd stream reader decompresses all concatenated frames and cross-frame split lines', async () => {
+  assert.equal(isZstdSupported(), true, 'Test runtime should support built-in Node Zstd');
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-zstd-'));
+  try {
+    const line1 = `${JSON.stringify({ type: 'keep', n: 1 })}\n`;
+    const line2Full = `${JSON.stringify({ type: 'keep', n: 2, note: 'split-across-frames' })}\n`;
+    const splitAt = Math.floor(line2Full.length / 2);
+    const noiseLine = `${JSON.stringify({ type: 'noise', payload: 'x'.repeat(4096) })}\n`;
+    const line3 = `${JSON.stringify({ type: 'keep', n: 3 })}\n`;
+
+    const multiFrameBuf = Buffer.concat([
+      zlib.zstdCompressSync(Buffer.from(line1, 'utf8')),
+      zlib.zstdCompressSync(Buffer.from(line2Full.slice(0, splitAt), 'utf8')),
+      zlib.zstdCompressSync(Buffer.from(line2Full.slice(splitAt) + noiseLine, 'utf8')),
+      zlib.zstdCompressSync(Buffer.from(line3, 'utf8')),
+    ]);
+
+    const zstdPath = path.join(tmpDir, 'multi-frame.jsonl.zstd');
+    await fsp.writeFile(zstdPath, multiFrameBuf);
+
+    const entries = [];
+    const stats = await readZstdJsonlStream(
+      zstdPath,
+      (obj) => entries.push(obj),
+      { lineFilter: (raw) => raw.includes('"keep"') }
+    );
+
+    assert.equal(stats.unreadable, false);
+    assert.equal(stats.framesDecompressed, 4, 'All 4 concatenated Zstd frames must be decompressed');
+    assert.equal(stats.skippedLines, 1, 'Noise line should be skipped before JSON.parse');
+    assert.deepEqual(
+      entries.map((e) => e.n),
+      [1, 2, 3],
+      'Should parse entries from frame 1, split frame 2+3, and frame 4'
+    );
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('DeepSeek Harness adapter parses multi-frame .jsonl.zstd DSH v4 events and camelCase data.usage', async () => {
+  assert.equal(isZstdSupported(), true);
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-dsh-v4-'));
+  try {
+    const sessDir = path.join(tmpRoot, 'sessions', '2026', '06');
+    await fsp.mkdir(sessDir, { recursive: true });
+
+    const frame1 = zlib.zstdCompressSync(
+      Buffer.from(
+        `${JSON.stringify({
+          type: 'session',
+          id: 'dsh-v4-sess-01',
+          createdAt: '2026-06-20T09:00:00.000Z',
+          cwd: '/workspace/vibe-engine',
+        })}\n`,
+        'utf8'
+      )
+    );
+
+    const frame2 = zlib.zstdCompressSync(
+      Buffer.from(
+        `${JSON.stringify({
+          type: 'request/header',
+          time: '2026-06-20T09:01:00.000Z',
+          data: { header: { config: { model: 'deepseek-reasoner' } } },
+        })}\n`,
+        'utf8'
+      )
+    );
+
+    // 模拟超大 tool/result 噪声行 + 第 1 条计费行（disjoint totalTokens：inputTokens 不含 cacheReadTokens）
+    const noiseToolResult = JSON.stringify({
+      type: 'tool/result',
+      time: '2026-06-20T09:01:30.000Z',
+      data: { output: 'A'.repeat(200_000) },
+    });
+    const assistantMsg1 = JSON.stringify({
+      type: 'assistant/message',
+      time: '2026-06-20T09:02:00.000Z',
+      data: {
+        usage: {
+          inputTokens: 1200,
+          outputTokens: 450,
+          cacheReadTokens: 8000,
+          cacheWriteTokens: 300,
+          totalTokens: 9950,
+        },
+      },
+    });
+    const frame3 = zlib.zstdCompressSync(
+      Buffer.from(`${noiseToolResult}\n${assistantMsg1}\n`, 'utf8')
+    );
+
+    // 模拟 model/selection 切换模型 + 第 2 条计费行（included totalTokens：inputTokens 包含 cacheReadTokens）
+    const modelSwitch = JSON.stringify({
+      type: 'model/selection',
+      time: '2026-06-20T09:04:00.000Z',
+      data: { provider: 'deepseek-account', model: 'deepseek-v4-pro' },
+    });
+    const assistantMsg2 = JSON.stringify({
+      type: 'assistant/message',
+      time: '2026-06-20T09:05:00.000Z',
+      data: {
+        usage: {
+          inputTokens: 5000,
+          outputTokens: 500,
+          cacheReadTokens: 3000,
+          cacheWriteTokens: 0,
+          totalTokens: 5500,
+        },
+      },
+    });
+    const frame4 = zlib.zstdCompressSync(
+      Buffer.from(`${modelSwitch}\n${assistantMsg2}\n`, 'utf8')
+    );
+
+    const sessionZstd = path.join(sessDir, 'session-20260620.jsonl.zstd');
+    await fsp.writeFile(sessionZstd, Buffer.concat([frame1, frame2, frame3, frame4]));
+
+    const res = await scanDeepSeekHarness({ baseDir: tmpRoot });
+    assert.equal(res.detected, true);
+    assert.equal(res.filesScanned, 1);
+    assert.equal(res.corruptedLines, 0);
+    assert.equal(res.meta.zstdFiles, 1);
+    assert.equal(res.meta.zstdParsedFiles, 1);
+    assert.equal(res.events.length, 2, 'Should parse both assistant/message events across 4 Zstd frames');
+
+    const [ev1, ev2] = res.events;
+    assert.equal(ev1.sessionId, 'dsh-v4-sess-01');
+    assert.equal(ev1.project, 'vibe-engine');
+    assert.equal(ev1.model, 'deepseek-reasoner');
+    assert.equal(ev1.inputTokens, 1200);
+    assert.equal(ev1.outputTokens, 450);
+    assert.equal(ev1.cacheReadTokens, 8000);
+    assert.equal(ev1.cacheCreationTokens, 300);
+    assert.equal(ev1.estimated, false);
+
+    assert.equal(ev2.sessionId, 'dsh-v4-sess-01');
+    assert.equal(ev2.model, 'deepseek-v4-pro');
+    assert.equal(ev2.inputTokens, 2000, 'Should subtract cached tokens when inputTokens includes cacheReadTokens');
+    assert.equal(ev2.cacheReadTokens, 3000);
+    assert.equal(ev2.outputTokens, 500);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('Cursor adapter matches nested agent-transcripts/<id>/*.jsonl and recovers project slug', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-cursor-nested-'));
+  try {
+    const nestedDir = path.join(
+      tmpRoot,
+      'projects',
+      'C--Users-dev-projects-nested-cursor-app',
+      'agent-transcripts',
+      '9f8e7d6c-session-id'
+    );
+    await fsp.mkdir(nestedDir, { recursive: true });
+    await fsp.writeFile(
+      path.join(nestedDir, 'transcript.jsonl'),
+      `${JSON.stringify({
+        timestamp: '2026-07-10T15:30:00.000Z',
+        model: 'claude-4-sonnet',
+        usage: { input_tokens: 900, output_tokens: 350, cache_read_input_tokens: 1200 },
+      })}\n`,
+      'utf8'
+    );
+
+    const res = await scanCursor({ baseDir: tmpRoot });
+    assert.equal(res.detected, true);
+    assert.equal(res.filesScanned, 1);
+    assert.equal(res.events.length, 1);
+    assert.equal(res.events[0].project, 'nested-cursor-app');
+    assert.equal(res.events[0].inputTokens, 900);
+    assert.equal(res.events[0].outputTokens, 350);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('Codex CLI adapter scans archived_sessions and parses multi-frame .jsonl.zst archives', async () => {
+  assert.equal(isZstdSupported(), true);
+  const tmpCodexHome = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-codex-arch-'));
+  try {
+    const activeDir = path.join(tmpCodexHome, 'sessions', '2026', '05', '01');
+    const archivedDir = path.join(tmpCodexHome, 'archived_sessions', '2026', '04', '10');
+    await fsp.mkdir(activeDir, { recursive: true });
+    await fsp.mkdir(archivedDir, { recursive: true });
+
+    await fsp.writeFile(
+      path.join(activeDir, 'rollout-active.jsonl'),
+      `${JSON.stringify({
+        type: 'session_meta',
+        timestamp: '2026-05-01T10:00:00.000Z',
+        payload: { id: 'codex-active-1', cwd: '/repo/active-app', model: 'gpt-5-codex' },
+      })}\n${JSON.stringify({
+        type: 'event_msg',
+        timestamp: '2026-05-01T10:05:00.000Z',
+        payload: {
+          type: 'token_count',
+          info: { last_token_usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } },
+        },
+      })}\n`,
+      'utf8'
+    );
+
+    const archFrame1 = zlib.zstdCompressSync(
+      Buffer.from(
+        `${JSON.stringify({
+          type: 'session_meta',
+          timestamp: '2026-04-10T18:00:00.000Z',
+          payload: { id: 'codex-arch-1', cwd: '/repo/archived-service', model: 'gpt-5-codex' },
+        })}\n`,
+        'utf8'
+      )
+    );
+    const archFrame2 = zlib.zstdCompressSync(
+      Buffer.from(
+        `${JSON.stringify({
+          type: 'event_msg',
+          timestamp: '2026-04-10T18:05:00.000Z',
+          payload: {
+            type: 'token_count',
+            info: { last_token_usage: { input_tokens: 3000, cached_input_tokens: 2000, output_tokens: 500 } },
+          },
+        })}\n`,
+        'utf8'
+      )
+    );
+    await fsp.writeFile(
+      path.join(archivedDir, 'rollout-archived.jsonl.zst'),
+      Buffer.concat([archFrame1, archFrame2])
+    );
+
+    const res = await scanCodexCli({ codexHome: tmpCodexHome });
+    assert.equal(res.detected, true);
+    assert.equal(res.filesScanned, 2);
+    assert.equal(res.meta.zstArchiveCount, 1);
+    assert.equal(res.meta.zstParsedCount, 1);
+    assert.equal(res.meta.zstSkippedCount, 0);
+    assert.equal(res.notices.length, 0, 'Successfully parsed .zst archives should not emit skip warnings');
+    assert.equal(res.events.length, 2);
+
+    const archEv = res.events.find((e) => e.sessionId === 'codex-arch-1');
+    assert.ok(archEv, 'Should include event from archived_sessions/*.jsonl.zst');
+    assert.equal(archEv.project, 'archived-service');
+    assert.equal(archEv.inputTokens, 1000);
+    assert.equal(archEv.cacheReadTokens, 2000);
+    assert.equal(archEv.outputTokens, 500);
+  } finally {
+    await fsp.rm(tmpCodexHome, { recursive: true, force: true });
   }
 });

@@ -131,13 +131,13 @@ test('Static hygiene scan: zero outbound external URLs and zero hardcoded person
   }
 });
 
-test('CLI --version reports 1.1.0 and --doctor prints sanitized adapter diagnostics cleanly', async () => {
+test('CLI --version reports 1.1.1 and --doctor prints sanitized adapter diagnostics cleanly', async () => {
   const versionOut = execFileSync(process.execPath, [CLI_PATH, '--version'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     timeout: 10000,
   }).trim();
-  assert.equal(versionOut, '1.1.0');
+  assert.equal(versionOut, '1.1.1');
 
   const fakeHome = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-doctor-home-'));
   try {
@@ -172,7 +172,7 @@ test('CLI --version reports 1.1.0 and --doctor prints sanitized adapter diagnost
       timeout: 15000,
     });
     const parsed = JSON.parse(jsonOut);
-    assert.equal(parsed.version, '1.1.0');
+    assert.equal(parsed.version, '1.1.1');
     assert.equal(parsed.zstdSupported, true);
     assert.equal(parsed.adapters.length, 5);
     assert.ok(

@@ -305,7 +305,7 @@ export function renderVerticalPosterCanvas(report, options = {}) {
     {
       label: isZh ? '2026 估算总 Token' : 'ANNUAL TOTAL TOKENS',
       value: formatCompact(summary.totalTokens),
-      sub: `${isZh ? '估算省下' : 'Cache Saved'} $${(summary.estimatedSavedUsd || 0).toFixed(0)}`,
+      sub: `${isZh ? '缓存等效省下 (API Equiv.)' : 'Cache Saved (API Equiv.)'} $${(summary.estimatedSavedUsd || 0).toFixed(0)}`,
       color: '#00E5FF',
     },
     {
@@ -348,10 +348,13 @@ export function renderVerticalPosterCanvas(report, options = {}) {
       color: kpi.color,
     });
 
-    ctx.font = `500 16px ${FONT_MONO}`;
-    ctx.fillStyle = '#6F7F9E';
-    ctx.textAlign = 'left';
-    ctx.fillText(kpi.sub, kx + 24, ky + 112);
+    drawFittedText(ctx, kpi.sub, kx + 24, ky + 112, 422, {
+      weight: 500,
+      family: FONT_MONO,
+      maxSize: 15,
+      minSize: 12,
+      color: '#6F7F9E',
+    });
   });
 
   // 4. 24 小时作息霓虹脉冲 (y: 882..1110)
@@ -447,11 +450,11 @@ export function renderVerticalPosterCanvas(report, options = {}) {
     color: '#9AA6BF',
   });
 
-  // 6. 底部落款 (y: 1356..1396)
+  // 6. 底部落款与 API 参考价口径注脚 (y: 1350..1404)
   ctx.font = `700 20px ${FONT_MONO}`;
   ctx.fillStyle = '#00E5FF';
   ctx.textAlign = 'left';
-  ctx.fillText('npx @bphy2/vibe-wrapped', 64, 1378);
+  ctx.fillText('npx @bphy2/vibe-wrapped', 64, 1368);
 
   ctx.font = `500 17px ${FONT_SANS}`;
   ctx.fillStyle = '#6F7F9E';
@@ -459,7 +462,25 @@ export function renderVerticalPosterCanvas(report, options = {}) {
   ctx.fillText(
     isZh ? '100% 本地离线只读 · 零网络外发 · MIT 开源' : '100% Local Read-Only · Zero Telemetry · MIT Open Source',
     width - 64,
-    1378
+    1368
+  );
+
+  drawFittedText(
+    ctx,
+    isZh
+      ? '按 2026-12 公开 API 单价折算，包月订阅用户显示为等价算力价值'
+      : 'Calculated at Dec 2026 public API rates; subscription users see equivalent compute value',
+    width - 64,
+    1398,
+    width - 128,
+    {
+      weight: 500,
+      family: FONT_SANS,
+      maxSize: 13,
+      minSize: 11,
+      align: 'right',
+      color: '#5B6A86',
+    }
   );
 
   return canvas;
@@ -593,7 +614,25 @@ export function renderHorizontalPosterCanvas(report, options = {}) {
   ctx.font = `700 20px ${FONT_MONO}`;
   ctx.fillStyle = '#00E5FF';
   ctx.textAlign = 'left';
-  ctx.fillText('npx @bphy2/vibe-wrapped  ·  100% Local Read-Only', 64, 832);
+  ctx.fillText('npx @bphy2/vibe-wrapped  ·  100% Local Read-Only', 64, 814);
+
+  drawFittedText(
+    ctx,
+    isZh
+      ? '按 2026-12 公开 API 单价折算，包月订阅用户显示为等价算力价值'
+      : 'Dec 2026 public API rates · Subscription users see API equiv. compute value',
+    64,
+    844,
+    756,
+    {
+      weight: 500,
+      family: FONT_SANS,
+      maxSize: 13,
+      minSize: 11,
+      align: 'left',
+      color: '#5B6A86',
+    }
+  );
 
   // ==================== 右栏 (x: 860..1536) ====================
   // 1. 英雄 Token 卡片
@@ -700,10 +739,20 @@ export function renderHorizontalPosterCanvas(report, options = {}) {
   ctx.fillText(`${formatCompact(report?.peakDay?.tokens || 0)} tokens`, 884, 810);
 
   fillCard(ctx, 1208, 688, 328, 148, 20, 'rgba(17, 23, 38, 0.86)', 'rgba(16, 185, 129, 0.32)', 1.3);
-  ctx.font = `600 16px ${FONT_SANS}`;
-  ctx.fillStyle = '#10B981';
-  ctx.textAlign = 'left';
-  ctx.fillText(isZh ? '省下缓存费用 / 咖啡' : 'SAVED / COFFEES', 1232, 726);
+  drawFittedText(
+    ctx,
+    isZh ? '缓存等效省下 (API Equiv.) / 咖啡' : 'CACHE SAVED (API EQUIV.) / COFFEES',
+    1232,
+    726,
+    280,
+    {
+      weight: 600,
+      family: FONT_SANS,
+      maxSize: 15,
+      minSize: 11,
+      color: '#10B981',
+    }
+  );
   drawFittedText(ctx, `$${(summary.estimatedSavedUsd || 0).toFixed(0)} · ${summary.coffeeCups || 0}☕`, 1232, 774, 280, {
     weight: 800,
     family: FONT_MONO,

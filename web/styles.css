@@ -1081,6 +1081,19 @@ body {
   color: var(--text-muted);
 }
 
+.pricing-footnote {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  opacity: 0.78;
+  letter-spacing: 0.01em;
+}
+
+.p4-footnote {
+  margin-top: 10px;
+  text-align: right;
+}
+
 /* ==================== P5 隐私与配置体检 ==================== */
 .zero-net-badge {
   font-family: var(--font-mono);
@@ -1362,10 +1375,23 @@ body {
   font-weight: 800;
 }
 
-.persona-trigger {
+.persona-meta-bar {
   margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.persona-trigger {
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+.p6-footnote {
+  text-align: right;
+  margin-left: auto;
 }
 
 .export-actions {

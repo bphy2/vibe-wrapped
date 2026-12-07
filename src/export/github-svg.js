@@ -117,11 +117,16 @@ export function generateGitHubSvg(report, options = {}) {
   const labelTokens = isZh ? '年度估算 Token' : 'TOTAL TOKENS';
   const labelSessions = isZh ? 'AI 协作会话' : 'SESSIONS';
   const labelStreak = isZh ? '最长连肝' : 'MAX STREAK';
-  const labelCache = isZh ? '缓存命中' : 'CACHE HIT';
+  const labelCache = isZh ? '缓存命中 / 等效省下' : 'CACHE HIT / EQUIV.';
   const labelAudit = isZh ? '配置安全' : 'AUDIT';
   const labelMonthly = isZh ? '月度算力波形 (1–12月)' : 'MONTHLY COMPUTE PULSE (JAN–DEC)';
   const streakVal = isZh ? `${summary.longestStreakDays || 0} 天` : `${summary.longestStreakDays || 0}d`;
-  const cacheVal = `${Math.round((summary.cacheHitRate || 0) * 100)}%`;
+  const savedUsd = Math.round(Number(summary.estimatedSavedUsd || 0));
+  const savedLabel = savedUsd >= 1000 ? `$${formatCompactNumber(savedUsd)}` : `$${savedUsd}`;
+  const cacheVal = savedUsd > 0
+    ? `${Math.round((summary.cacheHitRate || 0) * 100)}% · ${savedLabel}`
+    : `${Math.round((summary.cacheHitRate || 0) * 100)}%`;
+  const cacheFontSize = cacheVal.length > 10 ? 13 : 15;
   const subtitleRight = topProject
     ? isZh
       ? `Top 项目: ${topProject}`
@@ -248,7 +253,7 @@ export function generateGitHubSvg(report, options = {}) {
 
       xmlNode('rect', { x: 156, y: 184, width: 118, height: 48, rx: 10, fill: palette.cardBg, stroke: palette.border }),
       xmlNode('text', { x: 168, y: 201, 'font-size': 10, 'font-weight': 600, fill: palette.textMuted, 'font-family': FONT_SANS }, labelCache),
-      xmlNode('text', { x: 168, y: 222, 'font-size': 15, 'font-weight': 700, fill: '#10B981', 'font-family': FONT_MONO }, cacheVal),
+      xmlNode('text', { x: 168, y: 222, 'font-size': cacheFontSize, 'font-weight': 700, fill: '#10B981', 'font-family': FONT_MONO }, cacheVal),
 
       xmlNode('rect', { x: 284, y: 184, width: 124, height: 48, rx: 10, fill: palette.cardBg, stroke: palette.border }),
       xmlNode('text', { x: 296, y: 201, 'font-size': 10, 'font-weight': 600, fill: palette.textMuted, 'font-family': FONT_SANS }, labelAudit),

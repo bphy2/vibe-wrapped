@@ -240,11 +240,11 @@
                 </div>
                 <div class="cache-metrics">
                   <div class="cache-stat">
-                    <span class="stat-k" data-i18n="p4SavedUsd">缓存估算省下</span>
+                    <span class="stat-k" data-i18n="p4SavedUsd">缓存等效省下（API Equiv.）</span>
                     <span class="stat-v accent-emerald mono" id="p4-saved-usd">$0</span>
                   </div>
                   <div class="cache-stat">
-                    <span class="stat-k" data-i18n="p4EstCost">年度估算算力成本</span>
+                    <span class="stat-k" data-i18n="p4EstCost">API 等价估值（API Equiv.）</span>
                     <span class="stat-v mono" id="p4-est-cost">$0</span>
                   </div>
                 </div>
@@ -253,13 +253,15 @@
               <article class="glass-card coffee-card">
                 <div class="coffee-icon" aria-hidden="true">☕</div>
                 <div class="coffee-body">
-                  <div class="coffee-label" data-i18n="p4CoffeeLabel">相当于为 AI 请喝了</div>
+                  <div class="coffee-label" data-i18n="p4CoffeeLabel">API 等价算力约合请 AI 喝了</div>
                   <div class="coffee-count"><span id="p4-coffee-cups" class="mono">0</span> <span data-i18n="p4CoffeeUnit">杯精品拿铁</span></div>
-                  <div class="coffee-sub" data-i18n="p4CoffeeNote">按 $4.50 / 杯估算，模型单价仅供参考</div>
+                  <div class="coffee-sub" data-i18n="p4CoffeeNote">按 $4.50 / 杯估算（基于 2026-12 公开 API 单价）</div>
                 </div>
               </article>
             </div>
           </div>
+
+          <div class="pricing-footnote p4-footnote" data-i18n="pricingFootnote">按 2026-12 公开 API 单价折算，包月订阅用户显示为等价算力价值</div>
         </div>
       </section>
 
@@ -331,7 +333,10 @@
             <div class="roast-tags" id="p6-roasts"></div>
 
             <div class="persona-metrics-row" id="p6-metrics-row"></div>
-            <div class="persona-trigger mono" id="p6-trigger"></div>
+            <div class="persona-meta-bar">
+              <div class="persona-trigger mono" id="p6-trigger"></div>
+              <div class="pricing-footnote p6-footnote" data-i18n="pricingFootnote">按 2026-12 公开 API 单价折算，包月订阅用户显示为等价算力价值</div>
+            </div>
           </article>
 
           <div class="export-actions" role="group" aria-label="Export actions">

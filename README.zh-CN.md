@@ -48,12 +48,14 @@ npx @bphy2/vibe-wrapped --demo --anonymize
 - **零外发、100% 本地只读**：运行全程零外部网络请求（无遥测、无埋点、无外链 Google Fonts，HTTP 响应启用严格 `Content-Security-Policy: default-src 'self'`），对所有本地日志严格流式只读，绝不修改原文件。
 - **零原生 C++ 编译依赖**：纯 ESM Node.js（`>= 20`），`0` 运行时第三方依赖，不依赖 `node-gyp` / `better-sqlite3` / `node-canvas`，Windows / macOS / Linux 一键跑通 0 报错。
 - **多工具原生解析与容错**：
-  - **Claude Code**：流式扫描 `~/.claude/projects/**/*.jsonl`，按 `requestId` / `message.id` 严格去重，避免流式中间帧导致 Token 虚高。
-  - **Codex CLI**：扫描 `~/.codex/sessions/**/*.jsonl`，自动忽略损坏行，遇到 `.jsonl.zst` 压缩归档会在页面温和提示数量且绝不崩溃。
+  - **Claude Code**：流式扫描 `~/.claude/projects/**/*.jsonl`，按 `requestId` / `message.id` 严格去重并兼容 `subagents` 子目录项目名回溯，避免流式中间帧导致 Token 虚高。
+  - **Codex CLI**：同时扫描 `~/.codex/sessions/` 与 `~/.codex/archived_sessions/`，自动忽略损坏行，基于 Node 内置 `zlib` 零依赖直解 `.jsonl.zst` 压缩归档会话。
   - **Gemini CLI**：扫描 `~/.gemini/tmp/*/chats/*.{json,jsonl}`，支持精确 `usageMetadata` 与字符估算降级。
-  - **Cursor**：纯文本扫描 `~/.cursor/projects/*/agent-transcripts/*.jsonl` 与 `~/.cursor/plans/*.plan.md`。
-  - **DeepSeek Harness**：只读统计 `~/.dsh/sessions/` 与 `~/.dsh/profiles/` 会话及插件/MCP 数量。
+  - **Cursor**：纯文本扫描 `~/.cursor/projects/*/agent-transcripts/**/*.jsonl`（兼容嵌套子目录）与 `~/.cursor/plans/*.plan.md`。
+  - **DeepSeek Harness**：只读扫描 `~/.dsh/sessions/`（含 DSH v4 多帧 `.jsonl.zstd` 压缩会话）与 `~/.dsh/profiles/`。
   - **Git 提交兜底**：支持 `--git <仓库目录>` 统计 2026 提交高峰时段、连肝天数与代码行数。
+- **2026-12 最新 API 等价估值与 DeepSeek 峰谷 5 折计费（API Equiv.）**：
+  - 全面对齐 2026 年 12 月四大厂官方 API 单价（覆盖 OpenAI GPT-6/5/Codex、Anthropic Claude 5.5/Fable 5.2、Google Gemini 4/3.8、DeepSeek V4 等），对 DeepSeek V4 按真实 UTC 时间戳自动区分工作日高峰与闲时/周末 5 折；清晰区分按量 API 与包月订阅口径——包月订阅用户展示为**等价算力价值**与**缓存等效省下**。
 - **强制隐私脱敏锁**：
   - 全站与导出海报/SVG 一键切换 **「隐私打码（Project Alpha / Beta）」**，发社交媒体不露私密项目名。
   - 本地配置安全体检（A–F 评级）检出疑似明文密钥时**绝不回显明文**，仅显示脱敏掩码（如 `sk-****9a2f`）与脱敏路径行号。
@@ -64,6 +66,9 @@ npx @bphy2/vibe-wrapped --demo --anonymize
 ## 常用命令行参数
 
 ```bash
+# 诊断各工具探测路径、命中文件数与解析事件数
+npx @bphy2/vibe-wrapped --doctor
+
 # 指定年份（默认 2026）
 npx @bphy2/vibe-wrapped --year 2026
 

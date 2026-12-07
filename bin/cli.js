@@ -21,7 +21,7 @@ import { buildDemoReport } from '../src/demo/mock-report.js';
 import { formatCompactNumber, generateGitHubSvg } from '../src/export/github-svg.js';
 import { openInBrowser, startLocalServer } from '../src/server/local-server.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 const TOOL_LABELS = {
   'claude-code': 'Claude Code',

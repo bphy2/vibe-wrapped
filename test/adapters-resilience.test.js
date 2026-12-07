@@ -11,6 +11,8 @@ import { scanCursor } from '../src/adapters/cursor.js';
 import { scanDeepSeekHarness } from '../src/adapters/deepseek-harness.js';
 import { scanGeminiCli } from '../src/adapters/gemini-cli.js';
 import { scanGitFallback } from '../src/adapters/git-fallback.js';
+import { aggregateReport, getTimeOfDayMultiplier } from '../src/core/aggregator.js';
+import { createNormalizedEvent, getModelPricing } from '../src/core/schema.js';
 
 test('Codex CLI adapter skips corrupted lines, computes delta on cumulative totals, and reports .zst archive count', async () => {
   const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vw-codex-'));
@@ -438,4 +440,99 @@ test('Codex CLI adapter scans archived_sessions and parses multi-frame .jsonl.zs
   } finally {
     await fsp.rm(tmpCodexHome, { recursive: true, force: true });
   }
+});
+
+test('getModelPricing resolves Dec 2026 pricing rules from newest/specific to legacy fallbacks', () => {
+  // OpenAI GPT-6 / 5 / Legacy
+  assert.deepEqual(
+    { input: getModelPricing('gpt-6.1-astra').input, output: getModelPricing('gpt-6.1-astra').output, cacheRead: getModelPricing('gpt-6.1-astra').cacheRead },
+    { input: 8, output: 40, cacheRead: 0.4 }
+  );
+  assert.equal(getModelPricing('gpt-6-sol').input, 2);
+  assert.equal(getModelPricing('gpt-6-terra').input, 1);
+  assert.equal(getModelPricing('gpt-6-luna').input, 0.1);
+  assert.equal(getModelPricing('gpt-5.6').input, 5);
+  assert.equal(getModelPricing('gpt-5.4').input, 1.85);
+  assert.equal(getModelPricing('gpt-5-codex').input, 1.25);
+  assert.equal(getModelPricing('gpt-4o').input, 2.5);
+  assert.equal(getModelPricing('o3-mini').input, 1.1);
+
+  // Anthropic Fable / Claude 5.x / Legacy 4.5
+  assert.equal(getModelPricing('claude-fable-5.1').input, 10);
+  assert.equal(getModelPricing('claude-fable-5.2').input, 8);
+  assert.equal(getModelPricing('claude-opus-5.5').input, 4);
+  assert.equal(getModelPricing('claude-sonnet-5.5').input, 2);
+  assert.equal(getModelPricing('claude-haiku-5').input, 0.1);
+  assert.equal(getModelPricing('claude-sonnet-4-5').input, 3, 'Legacy Claude 4.5 must still match Claude 3/4 rule');
+  assert.equal(getModelPricing('claude-opus-4-1').input, 15);
+
+  // Google Gemini 4 / 3.8 / Legacy
+  assert.equal(getModelPricing('gemini-4-carbon').input, 4);
+  assert.equal(getModelPricing('gemini-4-neon').input, 3);
+  assert.equal(getModelPricing('gemini-3.8-flash-lite').input, 0.25);
+  assert.equal(getModelPricing('gemini-3.8-flash').input, 1.0);
+  assert.equal(getModelPricing('gemini-hydrogen').input, 1.0);
+  assert.equal(getModelPricing('gemini-2.5-pro').input, 1.25);
+  assert.equal(getModelPricing('gemini-2.5-flash').input, 0.15);
+
+  // DeepSeek V4 with offPeakMultiplier & Legacy fallback
+  const v4Pro = getModelPricing('deepseek-v4-pro');
+  assert.equal(v4Pro.input, 1.32);
+  assert.equal(v4Pro.output, 3.96);
+  assert.equal(v4Pro.cacheRead, 0.044);
+  assert.equal(v4Pro.offPeakMultiplier, 0.5);
+
+  const flash = getModelPricing('deepseek-flash');
+  assert.equal(flash.input, 0.30);
+  assert.equal(flash.output, 1.20);
+  assert.equal(flash.cacheRead, 0.006);
+  assert.equal(flash.offPeakMultiplier, 0.5);
+
+  const generic = getModelPricing('deepseek-chat');
+  assert.equal(generic.input, 0.27);
+  assert.equal(generic.offPeakMultiplier, undefined);
+});
+
+test('aggregator applies 0.5x off-peak/weekend UTC discount for DeepSeek V4 models accurately', () => {
+  const flash = getModelPricing('deepseek-flash');
+  // 2026-12-07 是周一：UTC 02:30 (高峰 01-04) & UTC 08:15 (高峰 06-10) -> 1.0x
+  assert.equal(getTimeOfDayMultiplier('2026-12-07T02:30:00Z', flash), 1);
+  assert.equal(getTimeOfDayMultiplier('2026-12-07T08:15:00Z', flash), 1);
+  // 2026-12-07 周一午间休市 UTC 04:30 & 晚间 UTC 14:00 -> 0.5x
+  assert.equal(getTimeOfDayMultiplier('2026-12-07T04:30:00Z', flash), 0.5);
+  assert.equal(getTimeOfDayMultiplier('2026-12-07T14:00:00Z', flash), 0.5);
+  // 2026-12-06 是周日：即使在 UTC 02:30 也全天 0.5x
+  assert.equal(getTimeOfDayMultiplier('2026-12-06T02:30:00Z', flash), 0.5);
+  // 非峰谷模型始终 1.0x
+  assert.equal(getTimeOfDayMultiplier('2026-12-06T02:30:00Z', getModelPricing('gpt-5-codex')), 1);
+
+  // 端到端聚合验证：1M input + 1M output + 10M cacheRead
+  // 高峰：0.30 + 1.20 + 0.06 = $1.56；闲时：半价 $0.78；合计 $2.34
+  const events = [
+    createNormalizedEvent({
+      tool: 'deepseek-harness',
+      sessionId: 's-peak',
+      timestamp: '2026-12-07T02:30:00.000Z',
+      model: 'deepseek-flash',
+      project: 'demo',
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      cacheReadTokens: 10_000_000,
+    }),
+    createNormalizedEvent({
+      tool: 'deepseek-harness',
+      sessionId: 's-offpeak',
+      timestamp: '2026-12-06T02:30:00.000Z',
+      model: 'deepseek-flash',
+      project: 'demo',
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      cacheReadTokens: 10_000_000,
+    }),
+  ];
+
+  const report = aggregateReport({ year: 2026, events, timezoneOffsetMinutes: 480 });
+  assert.equal(report.summary.estimatedCostUsd, 2.34);
+  // 缓存省下：10M * (0.30 - 0.006) = $2.94（高峰）+ $1.47（闲时）= $4.41
+  assert.equal(report.summary.estimatedSavedUsd, 4.41);
 });

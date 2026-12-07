@@ -48,12 +48,14 @@ npx @bphy2/vibe-wrapped --demo --anonymize
 - **100% Local Read-Only & Zero Telemetry**: Never sends a single byte over the network. No analytics, no external CDN fonts, strict local CSP (`default-src 'self'`), and read-only streaming file parsers.
 - **Zero Native C++ Dependencies**: Pure ESM Node.js (`>= 20`) with `0` runtime dependencies — no `node-gyp`, no `better-sqlite3`, no `node-canvas`. Works cleanly out of the box on Windows, macOS, and Linux.
 - **Multi-Agent Log Support**:
-  - **Claude Code** (`~/.claude/projects/**/*.jsonl`, streaming deduplication by `requestId` / `message.id`)
-  - **Codex CLI** (`~/.codex/sessions/**/*.jsonl`, corrupted-line resilience & `.jsonl.zst` archive notice)
+  - **Claude Code** (`~/.claude/projects/**/*.jsonl`, streaming deduplication by `requestId` / `message.id` & `subagents` project recovery)
+  - **Codex CLI** (`~/.codex/sessions/` & `~/.codex/archived_sessions/`, corrupted-line resilience & zero-dep `.jsonl.zst` multi-frame decompression)
   - **Gemini CLI** (`~/.gemini/tmp/*/chats/*.{json,jsonl}`, exact usage + graceful estimation fallback)
-  - **Cursor** (`~/.cursor/projects/*/agent-transcripts/*.jsonl` & `~/.cursor/plans/*.plan.md`)
-  - **DeepSeek Harness** (`~/.dsh/sessions/` & `~/.dsh/profiles/`)
+  - **Cursor** (`~/.cursor/projects/*/agent-transcripts/**/*.jsonl` & `~/.cursor/plans/*.plan.md`)
+  - **DeepSeek Harness** (`~/.dsh/sessions/` including DSH v4 multi-frame `.jsonl.zstd` & `~/.dsh/profiles/`)
   - **Git Fallback** (`--git <repo>` commit rhythm & LOC stats via safe `execFileSync`)
+- **Dec 2026 Public API Pricing (`API Equiv.`) & DeepSeek Peak/Off-Peak Discount**:
+  - Updated with Dec 2026 public API rates across OpenAI GPT-6/5/Codex, Anthropic Claude 5.5/Fable 5.2, Google Gemini 4/3.8, and DeepSeek V4 (with automatic UTC peak vs. off-peak/weekend 50% discount) to compute **API Equivalent Value** and **Cache Savings (API Equiv.)** — subscription users see equivalent compute value.
 - **Built-in Privacy Lock**:
   - One-click **Project Anonymization** (`Project Alpha / Beta / Gamma`) across the UI, SVG badge, and exported PNG posters.
   - Read-only **Config Security Audit (A–F)** that masks detected keys (`sk-****9a2f`) and never echoes plaintext secrets.
@@ -71,6 +73,7 @@ Usage:
 Options:
   --year <YYYY>         Target report year (default: 2026)
   --demo                Launch with deterministic demo data
+  --doctor              Print per-tool scan paths, matched files, and parsed events
   --no-open             Start local server without opening browser
   --git <dir>           Include Git commit rhythm & LOC stats from a local repo
   --export-svg <path>   Write 800x260 GitHub README SVG badge to file

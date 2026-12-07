@@ -184,6 +184,33 @@ export function allocatePercentages(weights, decimals = 0) {
 }
 
 /**
+ * 计算按真实 UTC 时间戳判定的峰谷折扣倍率（面向带 offPeakMultiplier 的 DeepSeek V4 等模型）：
+ * - 高峰时段（原价 1.0x）：周一至周五 01:00–04:00 UTC 或 06:00–10:00 UTC
+ * - 非高峰时段及周末全天：应用 pricing.offPeakMultiplier（如 0.5）
+ */
+export function getTimeOfDayMultiplier(isoTimestamp, pricing) {
+  if (
+    !pricing ||
+    typeof pricing.offPeakMultiplier !== 'number' ||
+    !Number.isFinite(pricing.offPeakMultiplier) ||
+    pricing.offPeakMultiplier <= 0 ||
+    pricing.offPeakMultiplier >= 1
+  ) {
+    return 1;
+  }
+
+  const dt = new Date(isoTimestamp);
+  if (Number.isNaN(dt.getTime())) return 1;
+
+  const utcDay = dt.getUTCDay(); // 0=Sun, 1..5=Mon..Fri, 6=Sat
+  const utcHour = dt.getUTCHours(); // 0..23
+  const isWeekday = utcDay >= 1 && utcDay <= 5;
+  const isPeakHour = (utcHour >= 1 && utcHour < 4) || (utcHour >= 6 && utcHour < 10);
+
+  return isWeekday && isPeakHour ? 1 : pricing.offPeakMultiplier;
+}
+
+/**
  * 聚合全部事件与体检结果，输出前端与 SVG 共享的完整年度报告 JSON
  */
 export function aggregateReport(options = {}) {
@@ -271,14 +298,17 @@ export function aggregateReport(options = {}) {
     totalLinesAdded += ev.linesAdded || 0;
     totalLinesDeleted += ev.linesDeleted || 0;
 
-    // 成本与缓存节省估算
+    // 成本与缓存节省估算（支持带 offPeakMultiplier 的真实 UTC 峰谷折算）
     const pricing = getModelPricing(ev.model);
+    const rateMultiplier = getTimeOfDayMultiplier(ev.timestamp, pricing);
     const evCost =
-      (evInput / 1e6) * pricing.input +
-      (evOutput / 1e6) * pricing.output +
-      (evCacheRead / 1e6) * pricing.cacheRead +
-      (evCacheCreate / 1e6) * pricing.cacheWrite;
-    const evSaved = (evCacheRead / 1e6) * Math.max(0, pricing.input - pricing.cacheRead);
+      ((evInput / 1e6) * pricing.input +
+        (evOutput / 1e6) * pricing.output +
+        (evCacheRead / 1e6) * pricing.cacheRead +
+        (evCacheCreate / 1e6) * pricing.cacheWrite) *
+      rateMultiplier;
+    const evSaved =
+      (evCacheRead / 1e6) * Math.max(0, pricing.input - pricing.cacheRead) * rateMultiplier;
     estimatedCostUsd += evCost;
     estimatedSavedUsd += evSaved;
 

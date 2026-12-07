@@ -1,10 +1,9 @@
 {
-  "name": "vibe-wrapped-2026",
-  "version": "1.0.0",
+  "name": "@bphy2/vibe-wrapped",
+  "version": "1.0.2",
   "description": "Local-only 2026 AI coding year-in-review CLI, interactive 6-screen web report, GitHub SVG badge, and Canvas poster generator.",
   "type": "module",
   "bin": {
-    "vibe-wrapped-2026": "./bin/cli.js",
     "vibe-wrapped": "./bin/cli.js"
   },
   "engines": {

@@ -19,14 +19,14 @@ import { buildDemoReport } from '../src/demo/mock-report.js';
 import { formatCompactNumber, generateGitHubSvg } from '../src/export/github-svg.js';
 import { openInBrowser, startLocalServer } from '../src/server/local-server.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.2';
 
 function printHelp() {
   console.log(`
 VibeWrapped ${VERSION} — 100% Local-Only AI Coding Year-in-Review
 
 Usage:
-  npx vibe-wrapped-2026 [options]
+  npx @bphy2/vibe-wrapped [options]
 
 Options:
   --year <YYYY>         Target report year (default: 2026)

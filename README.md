@@ -34,13 +34,13 @@
 ## Quick Start
 
 ```bash
-npx vibe-wrapped
+npx vibe-wrapped-2026
 ```
 
 Want to explore the full 6-screen interactive UI and poster exports without scanning your own files?
 
 ```bash
-npx vibe-wrapped --demo --anonymize
+npx vibe-wrapped-2026 --demo --anonymize
 ```
 
 ## Highlights
@@ -66,7 +66,7 @@ npx vibe-wrapped --demo --anonymize
 
 ```text
 Usage:
-  npx vibe-wrapped [options]
+  npx vibe-wrapped-2026 [options]
 
 Options:
   --year <YYYY>         Target report year (default: 2026)
@@ -87,7 +87,7 @@ Options:
 Generate your static badge locally and commit it to your profile repository:
 
 ```bash
-npx vibe-wrapped --export-svg ./vibewrapped-2026.svg --export-only --lang en --anonymize
+npx vibe-wrapped-2026 --export-svg ./vibewrapped-2026.svg --export-only --lang en --anonymize
 ```
 
 Then embed it in your `README.md`:

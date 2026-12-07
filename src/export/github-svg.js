@@ -262,7 +262,7 @@ export function generateGitHubSvg(report, options = {}) {
       xmlNode('text', { x: 456, y: 60, 'font-size': 11, fill: palette.textMuted, 'font-family': FONT_MONO }, subtitleRight),
       xmlNode('g', {}, monthBarNodes),
       xmlNode('g', {}, toolPillNodes),
-      xmlNode('text', { x: 456, y: 244, 'font-size': 10, fill: palette.textMuted, 'font-family': FONT_MONO }, 'npx vibe-wrapped  ·  100% local read-only'),
+      xmlNode('text', { x: 456, y: 244, 'font-size': 10, fill: palette.textMuted, 'font-family': FONT_MONO }, 'npx vibe-wrapped-2026  ·  100% local read-only'),
     ]
   );
 

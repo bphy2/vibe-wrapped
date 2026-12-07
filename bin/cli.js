@@ -26,7 +26,7 @@ function printHelp() {
 VibeWrapped ${VERSION} — 100% Local-Only AI Coding Year-in-Review
 
 Usage:
-  npx vibe-wrapped [options]
+  npx vibe-wrapped-2026 [options]
 
 Options:
   --year <YYYY>         Target report year (default: 2026)

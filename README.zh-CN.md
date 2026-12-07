@@ -34,13 +34,13 @@
 ## 一键上手
 
 ```bash
-npx vibe-wrapped
+npx vibe-wrapped-2026
 ```
 
 想先体验完整 6 屏效果与海报导出，不扫描本机文件？直接跑脱敏演示模式：
 
 ```bash
-npx vibe-wrapped --demo --anonymize
+npx vibe-wrapped-2026 --demo --anonymize
 ```
 
 ## 核心特性
@@ -65,19 +65,19 @@ npx vibe-wrapped --demo --anonymize
 
 ```bash
 # 指定年份（默认 2026）
-npx vibe-wrapped --year 2026
+npx vibe-wrapped-2026 --year 2026
 
 # 模拟演示模式 + 导出 GitHub SVG 徽章（不自动弹窗）
-npx vibe-wrapped --demo --anonymize --no-open --export-svg ./demo-badge.svg
+npx vibe-wrapped-2026 --demo --anonymize --no-open --export-svg ./demo-badge.svg
 
 # 仅导出浅色英文脱敏版 SVG 徽章后立即退出
-npx vibe-wrapped --export-svg ./badge.svg --export-only --theme light --lang en --anonymize
+npx vibe-wrapped-2026 --export-svg ./badge.svg --export-only --theme light --lang en --anonymize
 
 # 联合扫描本地 Git 仓库提交节律
-npx vibe-wrapped --git ./my-project
+npx vibe-wrapped-2026 --git ./my-project
 
 # 输出脱敏聚合 JSON（供脚本管道使用）
-npx vibe-wrapped --json --anonymize
+npx vibe-wrapped-2026 --json --anonymize
 ```
 
 ## 嵌入 GitHub README 徽章

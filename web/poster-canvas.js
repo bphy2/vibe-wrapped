@@ -451,7 +451,7 @@ export function renderVerticalPosterCanvas(report, options = {}) {
   ctx.font = `700 20px ${FONT_MONO}`;
   ctx.fillStyle = '#00E5FF';
   ctx.textAlign = 'left';
-  ctx.fillText('npx vibe-wrapped', 64, 1378);
+  ctx.fillText('npx vibe-wrapped-2026', 64, 1378);
 
   ctx.font = `500 17px ${FONT_SANS}`;
   ctx.fillStyle = '#6F7F9E';
@@ -593,7 +593,7 @@ export function renderHorizontalPosterCanvas(report, options = {}) {
   ctx.font = `700 20px ${FONT_MONO}`;
   ctx.fillStyle = '#00E5FF';
   ctx.textAlign = 'left';
-  ctx.fillText('npx vibe-wrapped  ·  100% Local Read-Only', 64, 832);
+  ctx.fillText('npx vibe-wrapped-2026  ·  100% Local Read-Only', 64, 832);
 
   // ==================== 右栏 (x: 860..1536) ====================
   // 1. 英雄 Token 卡片

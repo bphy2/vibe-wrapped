@@ -167,8 +167,8 @@ export function buildDemoReport(options = {}) {
     {
       code: 'DEMO_MODE',
       tool: 'system',
-      messageZh: '当前为 --demo 模拟演示模式（不含本机真实日志），直接运行 npx vibe-wrapped 即可本地离线扫描你的 2026 数据。',
-      messageEn: 'Viewing --demo preview data. Run `npx vibe-wrapped` locally to scan your own 2026 coding logs offline.',
+      messageZh: '当前为 --demo 模拟演示模式（不含本机真实日志），直接运行 npx vibe-wrapped-2026 即可本地离线扫描你的 2026 数据。',
+      messageEn: 'Viewing --demo preview data. Run `npx vibe-wrapped-2026` locally to scan your own 2026 coding logs offline.',
     },
     {
       code: 'CODEX_ZST_ARCHIVE',

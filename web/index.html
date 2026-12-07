@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeWrapped 2026 — AI Coding Year-in-Review</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="glow glow-cyan"></div>
+    <div class="glow glow-amber"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <!-- 顶部悬浮 HUD -->
+  <header class="hud" role="banner">
+    <div class="hud-left">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">VIBEWRAPPED</span>
+        <span class="brand-year" id="hud-year">2026</span>
+      </div>
+      <span class="mode-badge" id="hud-mode">LOCAL READ-ONLY</span>
+      <button type="button" class="notice-pill hidden" id="hud-notice-btn" aria-expanded="false">
+        <span class="notice-dot"></span>
+        <span id="hud-notice-label"></span>
+      </button>
+    </div>
+
+    <div class="hud-right">
+      <button type="button" class="hud-btn" id="btn-lang-toggle" aria-label="Switch Language">
+        <span id="lang-label">EN / 中文</span>
+      </button>
+      <button type="button" class="hud-btn privacy-pill" id="btn-privacy-hud" aria-pressed="true">
+        <span class="privacy-led" aria-hidden="true"></span>
+        <span id="privacy-hud-label">隐私打码：开</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 温和提示弹出层（如 Codex .zst 归档数或空日志提示） -->
+  <div class="notice-popover hidden" id="notice-popover" role="status" aria-live="polite"></div>
+
+  <!-- 右侧 6 屏导航进度点 -->
+  <nav class="slide-nav" aria-label="Slide Navigation">
+    <button type="button" class="nav-dot active" data-slide="0" aria-label="P1 Overview"><span class="nav-tip" data-i18n="nav0">开场总览</span></button>
+    <button type="button" class="nav-dot" data-slide="1" aria-label="P2 Heatmap"><span class="nav-tip" data-i18n="nav1">算力热力</span></button>
+    <button type="button" class="nav-dot" data-slide="2" aria-label="P3 Clock"><span class="nav-tip" data-i18n="nav2">作息时钟</span></button>
+    <button type="button" class="nav-dot" data-slide="3" aria-label="P4 Stack"><span class="nav-tip" data-i18n="nav3">工具模型</span></button>
+    <button type="button" class="nav-dot" data-slide="4" aria-label="P5 Audit"><span class="nav-tip" data-i18n="nav4">安全体检</span></button>
+    <button type="button" class="nav-dot" data-slide="5" aria-label="P6 Persona"><span class="nav-tip" data-i18n="nav5">年度人设</span></button>
+  </nav>
+
+  <!-- 主故事流容器 -->
+  <main class="viewport" id="viewport">
+    <div class="deck" id="deck">
+
+      <!-- P1 开场封面 -->
+      <section class="slide" data-index="0" aria-labelledby="p1-title">
+        <div class="slide-inner p1-layout">
+          <div class="eyebrow" data-i18n="p1Eyebrow">2026 AI 编程年度报告 · 100% 本地只读</div>
+          <h1 class="hero-kicker" id="p1-title" data-i18n="p1Subtitle">这一年，你与 AI 并肩烧过的总估算算力</h1>
+
+          <div class="hero-token-wrap">
+            <div class="hero-token-value" id="p1-total-tokens">0</div>
+            <div class="hero-token-unit" id="p1-token-unit">TOKENS</div>
+          </div>
+
+          <div class="kpi-strip">
+            <article class="glass-card kpi-card">
+              <div class="kpi-label" data-i18n="p1Sessions">AI 协作会话数</div>
+              <div class="kpi-value" id="p1-sessions">0</div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div class="kpi-label" data-i18n="p1ActiveDays">年度活跃天数</div>
+              <div class="kpi-value accent-cyan" id="p1-active-days">0</div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div class="kpi-label" data-i18n="p1Streak">最长连续肝码</div>
+              <div class="kpi-value accent-amber" id="p1-streak">0</div>
+            </article>
+          </div>
+
+          <div class="tool-wall-section">
+            <div class="section-mini-title" data-i18n="p1ToolWall">识别到的 AI 编程装备墙</div>
+            <div class="tool-wall" id="p1-tool-wall"></div>
+          </div>
+
+          <div class="scroll-cue">
+            <span data-i18n="scrollHint">滚轮向下或按 ↓ 键开启 2026 年度故事</span>
+            <span class="cue-arrow" aria-hidden="true">↓</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- P2 算力热力图 -->
+      <section class="slide" data-index="1" aria-labelledby="p2-title">
+        <div class="slide-inner p2-layout">
+          <div class="slide-header">
+            <div>
+              <div class="eyebrow" data-i18n="p2Eyebrow">02 // COMPUTE HEATMAP</div>
+              <h2 class="slide-title" id="p2-title" data-i18n="p2Title">全年 52 周算力热力图</h2>
+            </div>
+            <div class="heatmap-legend" aria-label="Heatmap intensity scale">
+              <span data-i18n="less">低</span>
+              <i class="hm-swatch lv0"></i>
+              <i class="hm-swatch lv1"></i>
+              <i class="hm-swatch lv2"></i>
+              <i class="hm-swatch lv3"></i>
+              <i class="hm-swatch lv4"></i>
+              <span data-i18n="more">高</span>
+            </div>
+          </div>
+
+          <div class="glass-card heatmap-card">
+            <div class="heatmap-scroll">
+              <svg id="p2-heatmap-svg" class="heatmap-svg" viewBox="0 0 848 144" role="img" aria-label="Annual contribution heatmap"></svg>
+            </div>
+            <div class="heatmap-tooltip hidden" id="p2-tooltip"></div>
+          </div>
+
+          <div class="p2-bottom-grid">
+            <article class="glass-card monthly-card">
+              <div class="card-head">
+                <h3 class="card-title" data-i18n="p2MonthlyTitle">12 个月算力脉冲</h3>
+                <span class="card-meta" id="p2-monthly-peak"></span>
+              </div>
+              <div class="monthly-bars" id="p2-monthly-bars"></div>
+            </article>
+
+            <article class="glass-card peak-day-card">
+              <div class="peak-badge" data-i18n="p2PeakBadge">最肝的一天</div>
+              <div class="peak-date" id="p2-peak-date">--</div>
+              <div class="peak-tokens" id="p2-peak-tokens">0</div>
+              <div class="peak-meta" id="p2-peak-meta"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- P3 作息时钟 -->
+      <section class="slide" data-index="2" aria-labelledby="p3-title">
+        <div class="slide-inner p3-layout">
+          <div class="slide-header">
+            <div>
+              <div class="eyebrow" data-i18n="p3Eyebrow">03 // CIRCADIAN CODING CLOCK</div>
+              <h2 class="slide-title" id="p3-title" data-i18n="p3Title">24 小时赛博作息时钟</h2>
+            </div>
+            <div class="clock-legend">
+              <span class="legend-chip"><i class="dot-amber"></i><span data-i18n="p3NightLegend">凌晨 00:00–05:00</span></span>
+              <span class="legend-chip"><i class="dot-cyan"></i><span data-i18n="p3DayLegend">常规活跃时段</span></span>
+            </div>
+          </div>
+
+          <div class="p3-grid">
+            <div class="glass-card clock-card">
+              <svg id="p3-clock-svg" class="clock-svg" viewBox="0 0 380 380" role="img" aria-label="24-hour coding clock"></svg>
+              <div class="clock-hover-readout" id="p3-clock-readout"></div>
+            </div>
+
+            <div class="p3-insights">
+              <article class="glass-card insight-card highlight-amber">
+                <div class="insight-label" data-i18n="p3NightRatio">凌晨 0–5 点深夜占比</div>
+                <div class="insight-big" id="p3-night-share">0%</div>
+                <div class="progress-track"><div class="progress-fill amber" id="p3-night-bar"></div></div>
+                <div class="insight-sub" id="p3-night-sub"></div>
+              </article>
+
+              <div class="insight-row-2">
+                <article class="glass-card insight-card">
+                  <div class="insight-label" data-i18n="p3LatestTime">最晚一次写码时刻</div>
+                  <div class="insight-med mono" id="p3-latest-time">--:--</div>
+                  <div class="insight-sub" id="p3-latest-sub"></div>
+                </article>
+                <article class="glass-card insight-card">
+                  <div class="insight-label" data-i18n="p3WeekendRatio">周末突击占比</div>
+                  <div class="insight-med accent-cyan mono" id="p3-weekend-share">0%</div>
+                  <div class="insight-sub" data-i18n="p3WeekendSub">周六与周日活跃事件比例</div>
+                </article>
+              </div>
+
+              <article class="glass-card hourly-strip-card">
+                <div class="card-head">
+                  <h3 class="card-title" data-i18n="p3HourlyTitle">24h 活跃波形分布</h3>
+                  <span class="card-meta mono" id="p3-peak-hour"></span>
+                </div>
+                <div class="hourly-mini-bars" id="p3-hourly-bars"></div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- P4 工具与模型偏好 -->
+      <section class="slide" data-index="3" aria-labelledby="p4-title">
+        <div class="slide-inner p4-layout">
+          <div class="slide-header">
+            <div>
+              <div class="eyebrow" data-i18n="p4Eyebrow">04 // STACK &amp; EFFICIENCY</div>
+              <h2 class="slide-title" id="p4-title" data-i18n="p4Title">工具偏好、缓存命中与咖啡账单</h2>
+            </div>
+          </div>
+
+          <div class="stacked-bar-wrap glass-card">
+            <div class="stacked-bar" id="p4-tool-stack-bar"></div>
+            <div class="stacked-legend" id="p4-tool-stack-legend"></div>
+          </div>
+
+          <div class="p4-grid">
+            <div class="p4-col">
+              <article class="glass-card list-card">
+                <div class="card-head">
+                  <h3 class="card-title" data-i18n="p4ModelsTitle">主力模型排行</h3>
+                  <span class="card-meta" data-i18n="p4ByTokens">按 Token 占比</span>
+                </div>
+                <div class="rank-list" id="p4-models-list"></div>
+              </article>
+
+              <article class="glass-card list-card">
+                <div class="card-head">
+                  <h3 class="card-title" data-i18n="p4ProjectsTitle">高频项目阵地</h3>
+                  <span class="privacy-state-tag" id="p4-privacy-tag">已匿名化</span>
+                </div>
+                <div class="rank-list" id="p4-projects-list"></div>
+              </article>
+            </div>
+
+            <div class="p4-col">
+              <article class="glass-card cache-card">
+                <div class="cache-ring-wrap">
+                  <svg class="cache-ring" viewBox="0 0 140 140" aria-hidden="true">
+                    <circle class="ring-track" cx="70" cy="70" r="56" />
+                    <circle class="ring-fill" id="p4-cache-arc" cx="70" cy="70" r="56" />
+                  </svg>
+                  <div class="cache-ring-center">
+                    <span class="cache-pct mono" id="p4-cache-rate">0%</span>
+                    <span class="cache-lbl" data-i18n="p4CacheHit">缓存命中率</span>
+                  </div>
+                </div>
+                <div class="cache-metrics">
+                  <div class="cache-stat">
+                    <span class="stat-k" data-i18n="p4SavedUsd">缓存估算省下</span>
+                    <span class="stat-v accent-emerald mono" id="p4-saved-usd">$0</span>
+                  </div>
+                  <div class="cache-stat">
+                    <span class="stat-k" data-i18n="p4EstCost">年度估算算力成本</span>
+                    <span class="stat-v mono" id="p4-est-cost">$0</span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="glass-card coffee-card">
+                <div class="coffee-icon" aria-hidden="true">☕</div>
+                <div class="coffee-body">
+                  <div class="coffee-label" data-i18n="p4CoffeeLabel">相当于为 AI 请喝了</div>
+                  <div class="coffee-count"><span id="p4-coffee-cups" class="mono">0</span> <span data-i18n="p4CoffeeUnit">杯精品拿铁</span></div>
+                  <div class="coffee-sub" data-i18n="p4CoffeeNote">按 $4.50 / 杯估算，模型单价仅供参考</div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- P5 隐私与配置体检彩蛋 -->
+      <section class="slide" data-index="4" aria-labelledby="p5-title">
+        <div class="slide-inner p5-layout">
+          <div class="slide-header">
+            <div>
+              <div class="eyebrow" data-i18n="p5Eyebrow">05 // LOCAL PRIVACY &amp; CONFIG AUDIT</div>
+              <h2 class="slide-title" id="p5-title" data-i18n="p5Title">本机 AI 工具配置安全体检彩蛋</h2>
+            </div>
+            <span class="zero-net-badge" data-i18n="p5ZeroNet">100% 本地只读 · 零网络外发</span>
+          </div>
+
+          <div class="p5-grid">
+            <article class="glass-card grade-card">
+              <div class="grade-ring" id="p5-grade-ring">
+                <span class="grade-letter" id="p5-grade">A</span>
+                <span class="grade-score mono" id="p5-score">100 / 100</span>
+              </div>
+              <p class="grade-summary" id="p5-summary"></p>
+
+              <div class="audit-mini-grid">
+                <div class="audit-stat">
+                  <span class="audit-num mono" id="p5-files-scanned">0</span>
+                  <span class="audit-txt" data-i18n="p5Files">已检配置</span>
+                </div>
+                <div class="audit-stat">
+                  <span class="audit-num mono" id="p5-secrets-count">0</span>
+                  <span class="audit-txt" data-i18n="p5Secrets">明文 Key</span>
+                </div>
+                <div class="audit-stat">
+                  <span class="audit-num mono" id="p5-dup-mcp">0</span>
+                  <span class="audit-txt" data-i18n="p5DupMcp">重复 MCP</span>
+                </div>
+                <div class="audit-stat">
+                  <span class="audit-num mono" id="p5-risky-perm">0</span>
+                  <span class="audit-txt" data-i18n="p5RiskyPerm">高危免审</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="glass-card findings-card">
+              <div class="card-head">
+                <h3 class="card-title" data-i18n="p5FindingsTitle">脱敏风险项清单</h3>
+                <span class="card-meta" data-i18n="p5MaskRule">明文密钥永不回显</span>
+              </div>
+              <div class="findings-list" id="p5-findings-list"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- P6 终极年度人设卡 & 一键导出 -->
+      <section class="slide" data-index="5" aria-labelledby="p6-title">
+        <div class="slide-inner p6-layout">
+          <div class="eyebrow" data-i18n="p6Eyebrow">06 // YOUR 2026 CYBER PERSONA</div>
+
+          <article class="persona-stage glass-card" id="p6-persona-card">
+            <div class="persona-top-row">
+              <span class="persona-code mono" id="p6-badge-code">VIBE // 2026</span>
+              <span class="persona-privacy-chip" id="p6-privacy-chip">隐私打码：开</span>
+            </div>
+
+            <h2 class="persona-title" id="p6-title">--</h2>
+            <div class="persona-subtitle" id="p6-subtitle">--</div>
+            <p class="persona-tagline" id="p6-tagline"></p>
+
+            <div class="roast-tags" id="p6-roasts"></div>
+
+            <div class="persona-metrics-row" id="p6-metrics-row"></div>
+            <div class="persona-trigger mono" id="p6-trigger"></div>
+          </article>
+
+          <div class="export-actions" role="group" aria-label="Export actions">
+            <button type="button" class="action-btn btn-primary" id="btn-export-vertical">
+              <span data-i18n="btnVertical">下载小红书竖版海报 (3:4)</span>
+            </button>
+            <button type="button" class="action-btn btn-amber" id="btn-export-horizontal">
+              <span data-i18n="btnHorizontal">下载横版卡片 (16:9)</span>
+            </button>
+            <button type="button" class="action-btn btn-secondary" id="btn-copy-svg">
+              <span data-i18n="btnCopySvg">复制 GitHub README SVG 代码</span>
+            </button>
+            <button type="button" class="action-btn btn-privacy" id="btn-privacy-p6" aria-pressed="true">
+              <span id="p6-privacy-btn-label">隐私打码：开</span>
+            </button>
+          </div>
+
+          <div class="p6-foot-links">
+            <a id="link-download-svg" class="text-link" href="/api/badge.svg?theme=dark&lang=zh&anonymize=1" download="vibewrapped-2026-badge.svg" data-i18n="downloadSvgDirect">直接下载 .svg 文件</a>
+            <span class="sep">·</span>
+            <span class="mono muted">npx vibe-wrapped</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- 底部极简翻页控制条 -->
+  <footer class="pager" aria-label="Page controls">
+    <button type="button" class="pager-btn" id="btn-prev" aria-label="Previous slide">↑</button>
+    <span class="pager-count mono" id="pager-count">01 / 06</span>
+    <button type="button" class="pager-btn" id="btn-next" aria-label="Next slide">↓</button>
+  </footer>
+
+  <!-- Toast 轻提示 -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

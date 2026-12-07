@@ -1,0 +1,261 @@
+#!/usr/bin/env node
+/**
+ * VibeWrapped 2026 CLI 入口
+ * 零外部运行依赖、100% 本地只读，3 秒内生成年度 AI 编程报告、SVG 徽章并打开本地可视化面板。
+ */
+
+import { fileURLToPath } from 'node:url';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { scanClaudeCode } from '../src/adapters/claude-code.js';
+import { scanCodexCli } from '../src/adapters/codex-cli.js';
+import { scanCursor } from '../src/adapters/cursor.js';
+import { scanDeepSeekHarness } from '../src/adapters/deepseek-harness.js';
+import { scanGeminiCli } from '../src/adapters/gemini-cli.js';
+import { scanGitFallback } from '../src/adapters/git-fallback.js';
+import { aggregateReport } from '../src/core/aggregator.js';
+import { runPrivacyAudit } from '../src/core/privacy-audit.js';
+import { buildDemoReport } from '../src/demo/mock-report.js';
+import { formatCompactNumber, generateGitHubSvg } from '../src/export/github-svg.js';
+import { openInBrowser, startLocalServer } from '../src/server/local-server.js';
+
+const VERSION = '1.0.0';
+
+function printHelp() {
+  console.log(`
+VibeWrapped ${VERSION} — 100% Local-Only AI Coding Year-in-Review
+
+Usage:
+  npx vibe-wrapped [options]
+
+Options:
+  --year <YYYY>         Target report year (default: 2026)
+  --demo                Launch with realistic deterministic demo data
+  --no-open             Start local server without automatically opening browser
+  --git <dir>           Include Git commit rhythm & LOC stats from a local repo
+  --export-svg <path>   Write 800x260 GitHub README SVG badge to file
+  --export-only         Exit immediately after exporting SVG (skip web server)
+  --theme <dark|light>  Theme for exported SVG badge (default: dark)
+  --lang <zh|en>        Language for exported SVG badge (default: zh)
+  --anonymize           Force anonymized project names (Project Alpha / Beta)
+  --port <n>            Bind local HTTP server on 127.0.0.1:<n> (default: random)
+  --json                Print aggregated report JSON to stdout and exit
+  -v, --version         Print CLI version
+  -h, --help            Show this help message
+`.trim());
+}
+
+export function parseCliArgs(argv) {
+  const opts = {
+    year: 2026,
+    demo: false,
+    noOpen: false,
+    gitDir: null,
+    exportSvg: null,
+    exportOnly: false,
+    theme: 'dark',
+    lang: 'zh',
+    anonymize: false,
+    port: 0,
+    json: false,
+    help: false,
+    version: false,
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '-h' || arg === '--help') {
+      opts.help = true;
+    } else if (arg === '-v' || arg === '--version') {
+      opts.version = true;
+    } else if (arg === '--demo') {
+      opts.demo = true;
+    } else if (arg === '--no-open') {
+      opts.noOpen = true;
+    } else if (arg === '--export-only') {
+      opts.exportOnly = true;
+    } else if (arg === '--anonymize') {
+      opts.anonymize = true;
+    } else if (arg === '--json') {
+      opts.json = true;
+    } else if (arg === '--year' && argv[i + 1]) {
+      const parsed = Number.parseInt(argv[i + 1], 10);
+      if (Number.isInteger(parsed) && parsed >= 2020 && parsed <= 2100) {
+        opts.year = parsed;
+      }
+      i += 1;
+    } else if (arg === '--git' && argv[i + 1]) {
+      opts.gitDir = argv[i + 1];
+      i += 1;
+    } else if (arg === '--export-svg' && argv[i + 1]) {
+      opts.exportSvg = argv[i + 1];
+      i += 1;
+    } else if (arg === '--theme' && argv[i + 1]) {
+      opts.theme = argv[i + 1] === 'light' ? 'light' : 'dark';
+      i += 1;
+    } else if (arg === '--lang' && argv[i + 1]) {
+      opts.lang = argv[i + 1] === 'en' ? 'en' : 'zh';
+      i += 1;
+    } else if (arg === '--port' && argv[i + 1]) {
+      const parsedPort = Number.parseInt(argv[i + 1], 10);
+      if (Number.isInteger(parsedPort) && parsedPort >= 0 && parsedPort <= 65535) {
+        opts.port = parsedPort;
+      }
+      i += 1;
+    }
+  }
+
+  return opts;
+}
+
+export async function collectLocalReport(options = {}) {
+  const year = options.year || 2026;
+
+  if (options.demo) {
+    return buildDemoReport({ year });
+  }
+
+  const [claudeRes, codexRes, geminiRes, cursorRes, dshRes, privacyAudit] = await Promise.all([
+    scanClaudeCode().catch(() => ({ tool: 'claude-code', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+    scanCodexCli().catch(() => ({ tool: 'codex-cli', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+    scanGeminiCli().catch(() => ({ tool: 'gemini-cli', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+    scanCursor().catch(() => ({ tool: 'cursor', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+    scanDeepSeekHarness().catch(() => ({ tool: 'deepseek-harness', detected: false, filesScanned: 0, corruptedLines: 0, events: [], notices: [] })),
+    runPrivacyAudit().catch(() => undefined),
+  ]);
+
+  const results = [claudeRes, codexRes, geminiRes, cursorRes, dshRes];
+
+  if (options.gitDir) {
+    results.push(scanGitFallback({ gitDir: options.gitDir, year }));
+  }
+
+  const allEvents = [];
+  const notices = [];
+  const adapterSummaries = [];
+
+  for (const res of results) {
+    adapterSummaries.push({
+      tool: res.tool,
+      detected: Boolean(res.detected),
+      filesScanned: res.filesScanned || 0,
+      corruptedLines: res.corruptedLines || 0,
+    });
+    if (Array.isArray(res.events)) {
+      allEvents.push(...res.events);
+    }
+    if (Array.isArray(res.notices)) {
+      notices.push(...res.notices);
+    }
+  }
+
+  const aiEventsInYear = allEvents.filter((ev) => {
+    const dt = new Date(ev.timestamp);
+    return !Number.isNaN(dt.getTime()) && dt.getFullYear() === year;
+  });
+
+  if (aiEventsInYear.length === 0 && !options.gitDir) {
+    notices.push({
+      code: 'NO_LOCAL_LOGS',
+      tool: 'system',
+      messageZh: `未在常见本地路径扫描到 ${year} 年 AI 编程日志。你可以加 --demo 预览演示，或加 --git [dir] 启用 Git 提交兜底统计。`,
+      messageEn: `No local ${year} AI coding logs found in default directories. Try --demo for a preview or --git [repo] for Git fallback stats.`,
+    });
+  }
+
+  return aggregateReport({
+    year,
+    events: allEvents,
+    adapterSummaries,
+    privacyAudit,
+    notices,
+    isDemo: false,
+  });
+}
+
+async function main() {
+  const startedAt = Date.now();
+  const opts = parseCliArgs(process.argv.slice(2));
+
+  if (opts.help) {
+    printHelp();
+    return;
+  }
+
+  if (opts.version) {
+    console.log(VERSION);
+    return;
+  }
+
+  const report = await collectLocalReport(opts);
+
+  if (opts.exportSvg) {
+    const targetPath = path.resolve(opts.exportSvg);
+    await fsp.mkdir(path.dirname(targetPath), { recursive: true });
+    const svgContent = generateGitHubSvg(report, {
+      theme: opts.theme,
+      lang: opts.lang,
+      anonymize: opts.anonymize,
+    });
+    await fsp.writeFile(targetPath, svgContent, 'utf8');
+    if (!opts.json) {
+      console.log(`[VibeWrapped] Exported SVG badge -> ${targetPath}`);
+    }
+  }
+
+  if (opts.json) {
+    const output = opts.anonymize
+      ? {
+          ...report,
+          projects: report.projects.map((p) => ({ ...p, name: p.anonymousName })),
+        }
+      : report;
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+    return;
+  }
+
+  if (opts.exportOnly) {
+    return;
+  }
+
+  const instance = await startLocalServer(report, {
+    port: opts.port,
+    anonymize: opts.anonymize,
+  });
+
+  const elapsedMs = Date.now() - startedAt;
+  const detectedCount = report.toolWall.filter((t) => t.detected).length;
+
+  console.log('');
+  console.log(`  VibeWrapped ${report.meta.year} ${report.meta.isDemo ? '(DEMO MODE)' : '(LOCAL READ-ONLY)'}`);
+  console.log(`  ─────────────────────────────────────────────`);
+  console.log(`  Tokens   : ${formatCompactNumber(report.summary.totalTokens)}  |  Sessions: ${report.summary.totalSessions}`);
+  console.log(`  Persona  : ${report.persona.titleZh} / ${report.persona.titleEn}`);
+  console.log(`  Audit    : Grade ${report.privacyAudit.grade} (${report.privacyAudit.score}/100)  |  Tools Detected: ${detectedCount}`);
+  console.log(`  Ready in : ${elapsedMs}ms`);
+  console.log(`  Local UI : ${instance.url}`);
+  console.log(`  Press Ctrl+C to stop.`);
+  console.log('');
+
+  if (!opts.noOpen) {
+    openInBrowser(instance.url);
+  }
+
+  const shutdown = async () => {
+    await instance.close();
+    process.exit(0);
+  };
+
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error('[VibeWrapped] Unexpected error:', err?.message || err);
+    process.exit(1);
+  });
+}

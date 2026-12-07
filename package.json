@@ -1,0 +1,47 @@
+{
+  "name": "vibe-wrapped",
+  "version": "1.0.0",
+  "description": "Local-only 2026 AI coding year-in-review CLI, interactive 6-screen web report, GitHub SVG badge, and Canvas poster generator.",
+  "type": "module",
+  "bin": {
+    "vibe-wrapped": "./bin/cli.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node bin/cli.js",
+    "demo": "node bin/cli.js --demo",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "ai-coding",
+    "wrapped",
+    "year-in-review",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "cursor",
+    "cli",
+    "developer-tools",
+    "privacy-first"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/bphy2/vibe-wrapped#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bphy2/vibe-wrapped.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bphy2/vibe-wrapped/issues"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "web/",
+    "LICENSE",
+    "README.md",
+    "README.zh-CN.md"
+  ],
+  "dependencies": {}
+}
